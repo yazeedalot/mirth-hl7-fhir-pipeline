@@ -1,0 +1,83 @@
+# Mirth Connect (NextGen Connect) + Postgres + HAPI FHIR R4
+# DEV / CODING-TEST ONLY: default passwords, self-signed cert, no auth on
+# HAPI FHIR. Synthetic data only -- never expose this stack to the internet.
+#
+#   docker compose up -d
+#   python3 scripts/bootstrap_mirth.py
+#   python3 scripts/smoke_test.py
+
+services:
+  mirth-db:
+    image: postgres:16-alpine
+    environment:
+      # DEV-ONLY defaults; override in .env for anything beyond a laptop test.
+      POSTGRES_DB: ${MIRTH_DB_NAME:-mirthdb}
+      POSTGRES_USER: ${MIRTH_DB_USER:-mirthdb}
+      POSTGRES_PASSWORD: ${MIRTH_DB_PASSWORD:-mirthdb}
+    volumes:
+      - mirth-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MIRTH_DB_USER:-mirthdb} -d ${MIRTH_DB_NAME:-mirthdb}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  mirth:
+    # 4.5.2 is the last open-source (MPL-2.0) Mirth Connect release.
+    image: nextgenhealthcare/connect:4.5.2
+    depends_on:
+      mirth-db:
+        condition: service_healthy
+    environment:
+      DATABASE: postgres
+      DATABASE_URL: jdbc:postgresql://mirth-db:5432/${MIRTH_DB_NAME:-mirthdb}
+      DATABASE_USERNAME: ${MIRTH_DB_USER:-mirthdb}
+      DATABASE_PASSWORD: ${MIRTH_DB_PASSWORD:-mirthdb}
+      DATABASE_MAX_RETRY: "5"
+      DATABASE_RETRY_WAIT: "10000"
+      # DEV-ONLY keystore passwords.
+      KEYSTORE_STOREPASS: ${MIRTH_KEYSTORE_PASSWORD:-changeme}
+      KEYSTORE_KEYPASS: ${MIRTH_KEYSTORE_PASSWORD:-changeme}
+      VMOPTIONS: -Xmx1024m
+    ports:
+      - "8443:8443"   # Mirth Administrator / REST API (HTTPS, self-signed)
+      - "8080:8080"   # Mirth launcher/status page (HTTP)
+      - "6661:6661"   # MLLP listener (HL7 ORU channel)
+    volumes:
+      - mirth-appdata:/opt/connect/appdata
+      # File Writer destination archive / dead-letter inspection folder.
+      - ./data/dead-letter:/opt/dead-letter
+    healthcheck:
+      # The image has no curl/wget guarantee; bash /dev/tcp probe of the API port.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8443'"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+    restart: unless-stopped
+
+  fhir:
+    # HAPI FHIR JPA server starter; default config is FHIR R4 + embedded H2.
+    image: hapiproject/hapi:latest
+    environment:
+      hapi.fhir.fhir_version: R4
+      # Allow the deterministic client-assigned IDs used for idempotent PUTs.
+      hapi.fhir.allow_client_id_strategy: ANY
+    ports:
+      # Host 8090 -> container 8080 (8080 on the host is Mirth's launcher).
+      - "8090:8080"
+    volumes:
+      - fhir-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+    restart: unless-stopped
+
+volumes:
+  mirth-db-data:
+  mirth-appdata:
+  fhir-data:
