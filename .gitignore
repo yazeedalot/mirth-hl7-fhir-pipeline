@@ -6,3 +6,4 @@ data/dead-letter/*
 !data/dead-letter/.gitkeep
 *.log
 .DS_Store
+node_modules/

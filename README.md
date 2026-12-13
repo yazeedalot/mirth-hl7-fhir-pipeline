@@ -29,6 +29,9 @@ flowchart LR
     end
     FHIR["HAPI FHIR R4<br/>hapiproject/hapi<br/>:8090 → :8080/fhir"]
     DB[("Postgres 16<br/>Mirth database")]
+    UI["Dashboard UI<br/>ui/server.py + static frontend<br/>:3000 (stdlib only)"]
+    UI -- "send / failure injection<br/>(imports the simulator)" --> SIM
+    UI -- "reads stored resources" --> FHIR
     SIM -- "MLLP frame 0x0B … 0x1C 0x0D<br/>waits for ACK (AA/AE/AR)" --> SRC
     SRC -- "ACK after source transformer" --> SIM
     D1 -- "POST transaction Bundle<br/>application/fhir+json" --> FHIR
@@ -47,7 +50,7 @@ Message route in detail: [docs/message-route.md](docs/message-route.md).
 2. In the Codespace terminal:
 
 ```bash
-docker compose up -d            # Mirth + Postgres + HAPI FHIR (first pull takes a few minutes)
+docker compose up -d            # Mirth + Postgres + HAPI FHIR + dashboard UI (first pull takes a few minutes)
 docker compose ps               # wait until mirth and fhir are healthy/running
 python3 scripts/bootstrap_mirth.py   # import + deploy the channel via Mirth REST API
 python3 scripts/smoke_test.py        # send one ORU, verify Patient/Observations in FHIR
@@ -102,10 +105,67 @@ Any machine with Docker + Python 3 works the same way — the Codespaces
 devcontainer is just a convenience. No pip packages are required anywhere
 (simulator, scripts and tests are Python standard library only).
 
+## Dashboard UI
+
+A showcase dashboard for driving the demo without the terminal — dark,
+screenshot-friendly, and honest about what is live vs sample data.
+
+```bash
+docker compose up -d     # includes the ui service
+# open http://localhost:3000  (Codespaces forwards port 3000 automatically)
+
+# …or run it standalone against a stack that's already up:
+python3 ui/server.py     # env: UI_PORT=3000 MLLP_HOST=localhost
+                         #      MLLP_PORT=6661 FHIR_BASE_URL=http://localhost:8090/fhir
+```
+
+What you get:
+
+- **Device control panel** — send lab results, choose a failure mode
+  (disconnect, lost ACK, malformed, duplicate, slow), HL7/ASTM toggle
+  (ASTM is preview-only until the phase-2 channel exists), and a
+  **Run demo sequence** button: normal → lost-ACK retry → duplicate.
+- **Live message route** — Device → MLLP → Mirth → Transformer → HAPI,
+  with per-stage status driven by the real ACK/result, not animation.
+- **HL7 vs FHIR side by side** — the actual message sent (segments
+  highlighted, LOINC/UCUM/abnormal flags badged) next to the resources
+  read back from HAPI FHIR. If the stack is down, both panels show the
+  committed sample data, clearly labelled **sample preview** — never
+  dressed up as live results.
+- **Stats + event timeline** — sent / AA / retries / failed / duplicates
+  absorbed / last latency, and every attempt, ACK and backoff with
+  timestamps.
+- **System status** — Mirth MLLP and HAPI reachability with links to the
+  Mirth Administrator (8443) and FHIR search (8090); links are built from
+  the current host, so Codespaces port forwarding just works.
+
+Backend is `ui/server.py` (Python stdlib `http.server`, imports the
+simulator instead of duplicating it); frontend is plain HTML/CSS/JS in
+`ui/static/` — no build step, no CDN, works offline. JSON API:
+`GET /api/status`, `GET /api/preview`, `GET /api/fhir/latest`,
+`GET /api/events`, `POST /api/send`, `POST /api/demo`, `POST /api/reset`.
+
+### 30-second demo script (LinkedIn / screenshots)
+
+1. `docker compose up -d`, bootstrap the channel, open port **3000**.
+   Wait for both status dots to go green.
+2. Click **▶ Send lab result** — route lights up stage by stage, ACK AA,
+   HL7 appears left, live FHIR resources right. *Screenshot 1.*
+3. Click **★ Run demo sequence** — watch the lost-ACK retry and the
+   duplicate delivery land without duplicating resources; stats and the
+   event timeline tell the story. *Screenshot 2 / screen-record this.*
+4. Set failure mode to **Malformed**, send once — AE NACK, Mirth stage
+   goes red, nothing reaches FHIR. That's the validation story.
+5. Caption angle: “Built a live HL7 v2 → FHIR R4 integration pipeline with
+   Mirth Connect — MLLP device simulation, failure injection, retry with
+   idempotent delivery — running entirely in GitHub Codespaces.
+   Synthetic data only.” Link the repo.
+
 ## Ports
 
 | Port | Service | Notes |
 |---|---|---|
+| 3000 | Dashboard UI | Showcase/control panel; stdlib Python + static frontend |
 | 6661 | Mirth MLLP listener | HL7 v2 ORU^R01 in, ACK out (TCP, not HTTP) |
 | 8443 | Mirth Administrator / REST API | HTTPS, self-signed certificate |
 | 8080 | Mirth launcher page | HTTP |
@@ -175,6 +235,7 @@ mirth/
   channels/             channel-template.xml -> hl7-oru-to-fhir-r4.xml (importable export)
   transformers/         oru-to-fhir.js (source of truth for the transformer)
 simulator/              device_simulator.py (HL7 + ASTM, MLLP, failure modes)
+ui/                     server.py (stdlib API) + static/ dashboard + Dockerfile
 scripts/                build_channel.py, bootstrap_mirth.py, smoke_test.py
 samples/                sample ORU, expected FHIR Bundle, sample ASTM
 tests/                  unittest suite (mock MLLP server, channel XML checks)
@@ -195,8 +256,10 @@ node --check mirth/transformers/oru-to-fhir.js   # syntax check (optional)
 
 Tests cover MLLP framing, ACK parsing, retry-after-disconnect / lost-ACK /
 NAK against a mock MLLP server, deterministic seeding, malformed mode, ASTM
-record shape, channel XML well-formedness and connector markers, and
-transformer/XML sync. They do **not** replace the live Codespaces run —
+record shape, channel XML well-formedness and connector markers,
+transformer/XML sync, and the dashboard API (status shape with the stack
+down, send validation, sample preview, static serving, path-traversal
+guard) with the simulator faked. They do **not** replace the live Codespaces run —
 Mirth import, MLLP ACKs from the real engine, and HAPI storage can only be
 verified there.
 

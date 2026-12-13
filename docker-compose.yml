@@ -77,6 +77,24 @@ services:
       start_period: 60s
     restart: unless-stopped
 
+  ui:
+    # Showcase dashboard (stdlib Python, no build step for the frontend).
+    # Talks MLLP to the mirth service and reads back from HAPI FHIR.
+    build:
+      context: .
+      dockerfile: ui/Dockerfile
+    depends_on:
+      - mirth
+      - fhir
+    environment:
+      UI_PORT: "3000"
+      MLLP_HOST: mirth
+      MLLP_PORT: "6661"
+      FHIR_BASE_URL: http://fhir:8080/fhir
+    ports:
+      - "3000:3000"   # Dashboard UI
+    restart: unless-stopped
+
 volumes:
   mirth-db-data:
   mirth-appdata:

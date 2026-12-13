@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HL7 v2 → FHIR R4 Integration Pipeline</title>
+<meta name="description" content="Live Mirth Connect pipeline: simulated lab device, HL7 v2 ORU^R01 over MLLP, FHIR R4 resources in HAPI FHIR. Synthetic data only.">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-text">
+    <p class="eyebrow">Medical integration engine · live demo</p>
+    <h1>HL7 v2 <span class="arrow">→</span> FHIR R4<br>Integration Pipeline</h1>
+    <p class="subtitle">Simulated lab analyzer → <strong>MLLP/TCP</strong> →
+      <strong>Mirth Connect</strong> channel (validate · clean · transform) →
+      <strong>HAPI FHIR R4</strong>. Failure injection, device retry and
+      idempotent delivery included.</p>
+    <div class="badges">
+      <span class="badge">ORU^R01</span><span class="badge">MLLP :6661</span>
+      <span class="badge">Mirth Connect 4.5.2</span><span class="badge">FHIR R4</span>
+      <span class="badge">LOINC</span><span class="badge">UCUM</span>
+      <span class="badge badge-warn">Synthetic data only</span>
+    </div>
+  </div>
+  <div class="status-card" aria-label="System status">
+    <h2>System status</h2>
+    <div class="status-row"><span class="dot" id="dot-mirth"></span>
+      <span>Mirth MLLP listener</span><span class="status-val" id="val-mirth">checking…</span></div>
+    <div class="status-row"><span class="dot" id="dot-fhir"></span>
+      <span>HAPI FHIR R4</span><span class="status-val" id="val-fhir">checking…</span></div>
+    <div class="status-links">
+      <a id="link-mirth" href="#" target="_blank" rel="noopener">Mirth Administrator ↗</a>
+      <a id="link-fhir" href="#" target="_blank" rel="noopener">FHIR Patient search ↗</a>
+    </div>
+    <p class="hint" id="status-hint">Polling /api/status…</p>
+  </div>
+</header>
+
+<div class="banner" id="preview-banner" hidden>
+  <strong>Preview with sample data</strong> — the Mirth/FHIR stack is not
+  reachable yet, so the panels below show the committed sample message and
+  its expected FHIR Bundle. Nothing here is a live result.
+  Start the stack, then send a message.
+</div>
+
+<main>
+  <!-- Route visualization ------------------------------------------------ -->
+  <section class="card route-card">
+    <h2>Message route</h2>
+    <div class="route" id="route">
+      <div class="stage" id="stage-device"><span class="stage-icon">⌁</span>
+        <strong>Device Simulator</strong><small>synthetic analyzer</small>
+        <span class="stage-state">idle</span></div>
+      <div class="connector"></div>
+      <div class="stage" id="stage-mllp"><span class="stage-icon">⇄</span>
+        <strong>MLLP / TCP</strong><small>port 6661 · ACK AA/AE/AR</small>
+        <span class="stage-state">idle</span></div>
+      <div class="connector"></div>
+      <div class="stage" id="stage-mirth"><span class="stage-icon">⬡</span>
+        <strong>Mirth Channel</strong><small>validate · clean</small>
+        <span class="stage-state">idle</span></div>
+      <div class="connector"></div>
+      <div class="stage" id="stage-transform"><span class="stage-icon">{ }</span>
+        <strong>FHIR Transformer</strong><small>Patient · Report · Observations</small>
+        <span class="stage-state">idle</span></div>
+      <div class="connector"></div>
+      <div class="stage" id="stage-fhir"><span class="stage-icon">✚</span>
+        <strong>HAPI FHIR R4</strong><small>transaction Bundle · PUT</small>
+        <span class="stage-state">idle</span></div>
+    </div>
+  </section>
+
+  <div class="grid-main">
+    <!-- Controls ------------------------------------------------------- -->
+    <section class="card controls">
+      <h2>Device control panel</h2>
+      <label>Format
+        <select id="format">
+          <option value="hl7" selected>HL7 v2 ORU^R01 (live channel)</option>
+          <option value="astm">ASTM E1394 (preview only — phase 2)</option>
+        </select>
+      </label>
+      <label>Failure mode
+        <select id="fail-mode">
+          <option value="none" selected>None — clean send</option>
+          <option value="disconnect">Disconnect before send → retry</option>
+          <option value="drop-ack">Lost ACK → retry same MSH-10</option>
+          <option value="malformed">Malformed (no PID) → AE NACK</option>
+          <option value="duplicate">Duplicate delivery → idempotent</option>
+          <option value="slow">Slow device (2s pause)</option>
+        </select>
+      </label>
+      <div class="row">
+        <label>Count
+          <select id="count">
+            <option>1</option><option>3</option><option>5</option><option>10</option>
+          </select>
+        </label>
+        <label>Seed
+          <input id="seed" type="number" value="42" min="0">
+        </label>
+      </div>
+      <button class="primary" id="send-btn">▶ Send lab result</button>
+      <button class="demo" id="demo-btn">★ Run demo sequence
+        <small>normal → lost ACK + retry → duplicate</small></button>
+      <button class="ghost" id="reset-btn">Reset stats</button>
+      <p class="hint">Retries use exponential backoff and re-send identical
+        bytes (same MSH-10). Deterministic FHIR IDs + PUT mean a retry
+        updates the same resources instead of duplicating them.</p>
+    </section>
+
+    <!-- Stats ---------------------------------------------------------- -->
+    <section class="card stats-card">
+      <h2>Session stats</h2>
+      <div class="stats">
+        <div class="stat"><span class="stat-num" id="stat-sent">0</span><span>Sent</span></div>
+        <div class="stat ok"><span class="stat-num" id="stat-ok">0</span><span>AA accepted</span></div>
+        <div class="stat warn"><span class="stat-num" id="stat-retries">0</span><span>Retries</span></div>
+        <div class="stat bad"><span class="stat-num" id="stat-failed">0</span><span>Failed</span></div>
+        <div class="stat"><span class="stat-num" id="stat-dup">0</span><span>Duplicates absorbed*</span></div>
+        <div class="stat"><span class="stat-num" id="stat-latency">—</span><span>Last latency</span></div>
+      </div>
+      <p class="hint">*Duplicate deliveries re-sent by the device; the
+        deterministic-ID PUT design absorbs them server-side. Last ACK:
+        <strong id="stat-ack">—</strong></p>
+      <h3>Event timeline</h3>
+      <ol class="events" id="events" aria-live="polite">
+        <li class="event info"><time>—</time> Dashboard loaded. Send a lab result to begin.</li>
+      </ol>
+    </section>
+  </div>
+
+  <!-- HL7 vs FHIR -------------------------------------------------------- -->
+  <div class="grid-code">
+    <section class="card code-card">
+      <div class="code-head">
+        <h2 id="hl7-title">HL7 v2 message</h2>
+        <span class="chip" id="hl7-chip">sample</span>
+      </div>
+      <pre class="code" id="hl7-view">Loading sample…</pre>
+    </section>
+    <section class="card code-card">
+      <div class="code-head">
+        <h2 id="fhir-title">FHIR R4 resources</h2>
+        <span class="chip" id="fhir-chip">sample</span>
+      </div>
+      <div class="resource-badges" id="resource-badges"></div>
+      <pre class="code" id="fhir-view">Loading sample…</pre>
+    </section>
+  </div>
+
+  <section class="card mapping">
+    <h2>How the mapping works</h2>
+    <div class="mapping-grid">
+      <div><code>PID</code><span>→</span><strong>Patient</strong><small>MRN, name (cleaned), DOB, gender</small></div>
+      <div><code>OBR</code><span>→</span><strong>DiagnosticReport</strong><small>panel LOINC, order numbers, status</small></div>
+      <div><code>OBX × N</code><span>→</span><strong>Observation × N</strong><small>LOINC code, UCUM value, range, flag</small></div>
+      <div><code>MSH-10</code><span>→</span><strong>Idempotency key</strong><small>same ID on retry = safe re-delivery</small></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>Built by <strong>yazeedalot</strong></span>
+  <span class="sep">·</span>
+  <a href="https://github.com/yazeedalot/mirth-hl7-fhir-pipeline" target="_blank" rel="noopener">
+    github.com/yazeedalot/mirth-hl7-fhir-pipeline</a>
+  <span class="sep">·</span>
+  <span>Mirth Connect · HL7 v2 · FHIR R4 · GitHub Codespaces</span>
+  <span class="sep">·</span>
+  <span>Synthetic patients only — no real PHI</span>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
