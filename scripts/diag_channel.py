@@ -67,6 +67,25 @@ def compose(*fns):
     return f
 
 
+def strip_transformer_props(root):
+    for tr in root.iter("transformer"):
+        for tag in ("inboundProperties", "outboundProperties"):
+            el = tr.find(tag)
+            if el is not None:
+                tr.remove(el)
+    for tr in root.iter("responseTransformer"):
+        for tag in ("inboundProperties", "outboundProperties"):
+            el = tr.find(tag)
+            if el is not None:
+                tr.remove(el)
+
+
+def raw_datatypes(root):
+    for el in root.iter():
+        if el.tag in ("inboundDataType", "outboundDataType"):
+            el.text = "RAW"
+
+
 VARIANTS = [
     ("full channel", lambda r: None),
     ("no file writer", drop("destinationConnectors", index=1)),
@@ -75,6 +94,14 @@ VARIANTS = [
     ("no scripts", compose(drop(".", tag="deployScript"), drop(".", tag="undeployScript"),
                            drop(".", tag="preprocessingScript"), drop(".", tag="postprocessingScript"))),
     ("no metaDataColumns", lambda r: r.find("properties/metaDataColumns").clear()),
+    ("no transformer properties", strip_transformer_props),
+    ("RAW datatypes + no transformer properties", compose(raw_datatypes, strip_transformer_props)),
+    ("no transmissionModeProperties",
+     lambda r: r.find("sourceConnector/properties").remove(
+         r.find("sourceConnector/properties/transmissionModeProperties"))),
+    ("no HTTP headers/parameters maps",
+     compose(drop("destinationConnectors/connector/properties", tag="headers"),
+             drop("destinationConnectors/connector/properties", tag="parameters"))),
     ("minimal: no file writer, no JS, no exportData, no scripts",
      compose(drop("destinationConnectors", index=1),
              lambda r: r.find("sourceConnector/transformer/elements").clear(),
@@ -96,6 +123,24 @@ def main():
         verdict = "INVALID" if "This channel is invalid" in gbody else "VALID"
         print("%-55s PUT %d  -> %s" % (name, status, verdict))
         req("DELETE", "/api/channels/%s" % cid, accept="*/*")
+    # Control: a public 4.5.2 channel with same source/destination types.
+    try:
+        url = ("https://raw.githubusercontent.com/Symbol-Health/hl7v2-to-fhir-bridge"
+               "/main/stage1-oie/channels/HL7v2-to-FHIR.xml")
+        control = urllib.request.urlopen(url, timeout=30).read().decode()
+        root = ET.fromstring(control)
+        cid = str(uuid.uuid4())
+        root.find("id").text = cid
+        root.find("name").text = "diag-control"
+        xml = ET.tostring(root, encoding="unicode")
+        status, _ = req("PUT", "/api/channels/%s?override=true" % cid, xml,
+                        "application/xml", accept="*/*")
+        _, gbody = req("GET", "/api/channels/%s" % cid)
+        print("%-55s PUT %d  -> %s" % ("CONTROL public channel", status,
+              "INVALID" if "This channel is invalid" in gbody else "VALID"))
+        req("DELETE", "/api/channels/%s" % cid, accept="*/*")
+    except Exception as exc:
+        print("control fetch failed:", exc)
     req("POST", "/api/users/_logout", accept="*/*")
 
 
