@@ -190,6 +190,15 @@ def main():
         print(manual_steps())
         return 1
 
+    # Mirth stores an unparseable channel as "invalid" and still returns
+    # success on import/deploy, so verify what it actually stored.
+    status, body = request("GET", "/api/channels/%s" % channel_id)
+    if "This channel is invalid" in body:
+        print("ERROR: Mirth stored the channel as INVALID; it will not run.")
+        print(manual_steps())
+        return 1
+    print("Stored channel verified valid (GET -> HTTP %d)." % status)
+
     status, body = request("POST", "/api/channels/%s/_deploy" % channel_id, accept="*/*")
     print("Deploy channel -> HTTP %d: %s" % (status, body.strip()[:200]))
     if status >= 400:
@@ -197,7 +206,7 @@ def main():
         print(manual_steps())
         return 1
 
-    status, body = request("GET", "/api/channels/%s/status" % channel_id)
+    status, body = request("GET", "/api/channels/statuses")
     print("Channel status -> HTTP %d: %s" % (status, body.strip()[:300]))
     print("\nBootstrap complete. MLLP listener should now be on port 6661.")
     print("Next: python3 simulator/device_simulator.py --count 3")

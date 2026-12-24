@@ -46,12 +46,14 @@
       <maxConnections>10</maxConnections>
       <keepConnectionOpen>true</keepConnectionOpen>
       <dataTypeBinary>false</dataTypeBinary>
-      <charset>UTF-8</charset>
+      <charsetEncoding>DEFAULT_ENCODING</charsetEncoding>
+      <respondOnNewConnection>0</respondOnNewConnection>
+      <responseAddress></responseAddress>
+      <responsePort></responsePort>
     </properties>
     <transformer version="4.5.2">
       <elements>
         <com.mirth.connect.plugins.javascriptstep.JavaScriptStep version="4.5.2">
-          <name>Validate, clean and build FHIR R4 Bundle</name>
           <sequenceNumber>0</sequenceNumber>
           <enabled>true</enabled>
           <script>/*
@@ -398,28 +400,30 @@ msg = JSON.stringify(bundle);
 </script>
         </com.mirth.connect.plugins.javascriptstep.JavaScriptStep>
       </elements>
+      <inboundTemplate encoding="base64"></inboundTemplate>
+      <outboundTemplate encoding="base64"></outboundTemplate>
       <inboundDataType>HL7V2</inboundDataType>
       <outboundDataType>JSON</outboundDataType>
       <inboundProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DataTypeProperties" version="4.5.2">
-        <batchProperties version="4.5.2">
+        <serializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2SerializationProperties" version="4.5.2">
+          <handleRepetitions>true</handleRepetitions>
+          <handleSubcomponents>true</handleSubcomponents>
+          <useStrictParser>false</useStrictParser>
+          <useStrictValidation>false</useStrictValidation>
+          <stripNamespaces>false</stripNamespaces>
+          <segmentDelimiter>\r</segmentDelimiter>
+          <convertLineBreaks>true</convertLineBreaks>
+        </serializationProperties>
+        <deserializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DeserializationProperties" version="4.5.2">
+          <useStrictParser>false</useStrictParser>
+          <useStrictValidation>false</useStrictValidation>
+          <segmentDelimiter>\r</segmentDelimiter>
+        </deserializationProperties>
+        <batchProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2BatchProperties" version="4.5.2">
           <splitType>MSH_Segment</splitType>
           <batchScript></batchScript>
         </batchProperties>
-        <inboundProperties version="4.5.2">
-          <parseFieldRepetitions>true</parseFieldRepetitions>
-          <parseChildNodes>true</parseChildNodes>
-          <parseSubcomponents>true</parseSubcomponents>
-          <useStrictParser>false</useStrictParser>
-          <useStrictValidation>false</useStrictValidation>
-          <stripNamespaces>true</stripNamespaces>
-          <segmentDelimiter>\r</segmentDelimiter>
-          <convertLineBreaks>true</convertLineBreaks>
-        </inboundProperties>
-        <outboundProperties version="4.5.2">
-          <segmentDelimiter>\r</segmentDelimiter>
-          <convertLineBreaks>true</convertLineBreaks>
-        </outboundProperties>
-        <responseGenerationProperties version="4.5.2">
+        <responseGenerationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseGenerationProperties" version="4.5.2">
           <segmentDelimiter>\r</segmentDelimiter>
           <successfulACKCode>AA</successfulACKCode>
           <successfulACKMessage></successfulACKMessage>
@@ -430,7 +434,7 @@ msg = JSON.stringify(bundle);
           <msh15ACKAccept>false</msh15ACKAccept>
           <dateFormat>yyyyMMddHHmmss.SSS</dateFormat>
         </responseGenerationProperties>
-        <responseValidationProperties version="4.5.2">
+        <responseValidationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseValidationProperties" version="4.5.2">
           <successfulACKCode>AA,CA</successfulACKCode>
           <errorACKCode>AE,CE</errorACKCode>
           <rejectedACKCode>AR,CR</rejectedACKCode>
@@ -440,95 +444,12 @@ msg = JSON.stringify(bundle);
         </responseValidationProperties>
       </inboundProperties>
       <outboundProperties class="com.mirth.connect.plugins.datatypes.json.JSONDataTypeProperties" version="4.5.2">
-        <batchProperties version="4.5.2">
-          <splitType>Do_Not_Batch</splitType>
+        <batchProperties class="com.mirth.connect.plugins.datatypes.json.JSONBatchProperties" version="4.5.2">
+          <splitType>JavaScript</splitType>
           <batchScript></batchScript>
         </batchProperties>
       </outboundProperties>
     </transformer>
-    <responseTransformer version="4.5.2">
-      <elements/>
-      <inboundDataType>HL7V2</inboundDataType>
-      <outboundDataType>HL7V2</outboundDataType>
-      <inboundProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DataTypeProperties" version="4.5.2">
-        <batchProperties version="4.5.2">
-          <splitType>MSH_Segment</splitType>
-          <batchScript></batchScript>
-        </batchProperties>
-        <inboundProperties version="4.5.2">
-          <parseFieldRepetitions>true</parseFieldRepetitions>
-          <parseChildNodes>true</parseChildNodes>
-          <parseSubcomponents>true</parseSubcomponents>
-          <useStrictParser>false</useStrictParser>
-          <useStrictValidation>false</useStrictValidation>
-          <stripNamespaces>true</stripNamespaces>
-          <segmentDelimiter>\r</segmentDelimiter>
-          <convertLineBreaks>true</convertLineBreaks>
-        </inboundProperties>
-        <outboundProperties version="4.5.2">
-          <segmentDelimiter>\r</segmentDelimiter>
-          <convertLineBreaks>true</convertLineBreaks>
-        </outboundProperties>
-        <responseGenerationProperties version="4.5.2">
-          <segmentDelimiter>\r</segmentDelimiter>
-          <successfulACKCode>AA</successfulACKCode>
-          <successfulACKMessage></successfulACKMessage>
-          <errorACKCode>AE</errorACKCode>
-          <errorACKMessage></errorACKMessage>
-          <rejectedACKCode>AR</rejectedACKCode>
-          <rejectedACKMessage></rejectedACKMessage>
-          <msh15ACKAccept>false</msh15ACKAccept>
-          <dateFormat>yyyyMMddHHmmss.SSS</dateFormat>
-        </responseGenerationProperties>
-        <responseValidationProperties version="4.5.2">
-          <successfulACKCode>AA,CA</successfulACKCode>
-          <errorACKCode>AE,CE</errorACKCode>
-          <rejectedACKCode>AR,CR</rejectedACKCode>
-          <validateMessageControlId>true</validateMessageControlId>
-          <originalMessageControlId>Destination_Encoded</originalMessageControlId>
-          <originalIdMapVariable></originalIdMapVariable>
-        </responseValidationProperties>
-      </inboundProperties>
-      <outboundProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DataTypeProperties" version="4.5.2">
-        <batchProperties version="4.5.2">
-          <splitType>MSH_Segment</splitType>
-          <batchScript></batchScript>
-        </batchProperties>
-        <inboundProperties version="4.5.2">
-          <parseFieldRepetitions>true</parseFieldRepetitions>
-          <parseChildNodes>true</parseChildNodes>
-          <parseSubcomponents>true</parseSubcomponents>
-          <useStrictParser>false</useStrictParser>
-          <useStrictValidation>false</useStrictValidation>
-          <stripNamespaces>true</stripNamespaces>
-          <segmentDelimiter>\r</segmentDelimiter>
-          <convertLineBreaks>true</convertLineBreaks>
-        </inboundProperties>
-        <outboundProperties version="4.5.2">
-          <segmentDelimiter>\r</segmentDelimiter>
-          <convertLineBreaks>true</convertLineBreaks>
-        </outboundProperties>
-        <responseGenerationProperties version="4.5.2">
-          <segmentDelimiter>\r</segmentDelimiter>
-          <successfulACKCode>AA</successfulACKCode>
-          <successfulACKMessage></successfulACKMessage>
-          <errorACKCode>AE</errorACKCode>
-          <errorACKMessage></errorACKMessage>
-          <rejectedACKCode>AR</rejectedACKCode>
-          <rejectedACKMessage></rejectedACKMessage>
-          <msh15ACKAccept>false</msh15ACKAccept>
-          <dateFormat>yyyyMMddHHmmss.SSS</dateFormat>
-        </responseGenerationProperties>
-        <responseValidationProperties version="4.5.2">
-          <successfulACKCode>AA,CA</successfulACKCode>
-          <errorACKCode>AE,CE</errorACKCode>
-          <rejectedACKCode>AR,CR</rejectedACKCode>
-          <validateMessageControlId>true</validateMessageControlId>
-          <originalMessageControlId>Destination_Encoded</originalMessageControlId>
-          <originalIdMapVariable></originalIdMapVariable>
-        </responseValidationProperties>
-      </outboundProperties>
-    </responseTransformer>
     <filter version="4.5.2">
       <elements/>
     </filter>
@@ -568,20 +489,7 @@ msg = JSON.stringify(bundle);
         <proxyAddress></proxyAddress>
         <proxyPort></proxyPort>
         <method>post</method>
-        <headers class="linked-hash-map">
-          <entry>
-            <string>Content-Type</string>
-            <list>
-              <string>application/fhir+json</string>
-            </list>
-          </entry>
-          <entry>
-            <string>Accept</string>
-            <list>
-              <string>application/fhir+json</string>
-            </list>
-          </entry>
-        </headers>
+        <headers class="linked-hash-map"/>
         <parameters class="linked-hash-map"/>
         <useHeadersVariable>false</useHeadersVariable>
         <headersVariable></headersVariable>
@@ -671,25 +579,24 @@ msg = JSON.stringify(bundle);
           <queueBufferSize>1000</queueBufferSize>
           <reattachAttachments>true</reattachAttachments>
         </destinationConnectorProperties>
+        <scheme>FILE</scheme>
         <host>/opt/dead-letter</host>
         <outputPattern>bundle-${message.messageId}.json</outputPattern>
-        <append>false</append>
-        <errorIfExists>false</errorIfExists>
+        <anonymous>true</anonymous>
+        <username>anonymous</username>
+        <password>anonymous</password>
+        <timeout>10000</timeout>
+        <keepConnectionOpen>false</keepConnectionOpen>
+        <maxIdleTime>0</maxIdleTime>
+        <secure>true</secure>
+        <passive>true</passive>
+        <validateConnection>true</validateConnection>
+        <outputAppend>false</outputAppend>
+        <errorOnExists>false</errorOnExists>
         <temporary>false</temporary>
         <binary>false</binary>
-        <charsetEncoding>UTF-8</charsetEncoding>
+        <charsetEncoding>DEFAULT_ENCODING</charsetEncoding>
         <template>${message.encodedData}</template>
-        <outputAppend>false</outputAppend>
-        <keepDestinationOpen>false</keepDestinationOpen>
-        <maxIdleTime>0</maxIdleTime>
-        <scheme>FILE</scheme>
-        <schemeProperties class="com.mirth.connect.connectors.file.filesystems.FileSchemeProperties" version="4.5.2">
-          <anonymous>true</anonymous>
-          <username></username>
-          <password></password>
-          <timeout>10000</timeout>
-        </schemeProperties>
-        <fileExistsAction>OVERWRITE</fileExistsAction>
       </properties>
       <transformer version="4.5.2">
         <elements/>
@@ -746,11 +653,13 @@ return;</postprocessingScript>
     <clearGlobalChannelMap>true</clearGlobalChannelMap>
     <messageStorageMode>DEVELOPMENT</messageStorageMode>
     <encryptData>false</encryptData>
+    <encryptAttachments>false</encryptAttachments>
+    <encryptCustomMetaData>false</encryptCustomMetaData>
     <removeContentOnCompletion>false</removeContentOnCompletion>
     <removeOnlyFilteredOnCompletion>false</removeOnlyFilteredOnCompletion>
     <removeAttachmentsOnCompletion>false</removeAttachmentsOnCompletion>
     <initialState>STARTED</initialState>
-    <storeAttachments>false</storeAttachments>
+    <storeAttachments>true</storeAttachments>
     <metaDataColumns>
       <metaDataColumn>
         <name>SOURCE</name>
@@ -765,7 +674,7 @@ return;</postprocessingScript>
     </metaDataColumns>
     <attachmentProperties version="4.5.2">
       <type>None</type>
-      <properties class="linked-hash-map"/>
+      <properties/>
     </attachmentProperties>
     <resourceIds class="linked-hash-map">
       <entry>
@@ -785,6 +694,7 @@ return;</postprocessingScript>
         <archiveEnabled>true</archiveEnabled>
         <pruneErroredMessages>false</pruneErroredMessages>
       </pruningSettings>
+      <userId>1</userId>
     </metadata>
   </exportData>
 </channel>
