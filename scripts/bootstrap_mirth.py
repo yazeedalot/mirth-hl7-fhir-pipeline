@@ -178,11 +178,11 @@ def main():
         login(USERNAME, NEW_PASSWORD)
 
     status, body = request("PUT", "/api/channels/%s?override=true" % channel_id,
-                           body=xml_text, content_type="application/xml")
+                           body=xml_text, content_type="application/xml", accept="*/*")
     print("Import channel (PUT) -> HTTP %d: %s" % (status, body.strip()[:200]))
     if status >= 400:
         status, body = request("POST", "/api/channels", body=xml_text,
-                               content_type="application/xml")
+                               content_type="application/xml", accept="*/*")
         print("Import channel (POST create) -> HTTP %d: %s"
               % (status, body.strip()[:200]))
     if status >= 400:
@@ -190,7 +190,7 @@ def main():
         print(manual_steps())
         return 1
 
-    status, body = request("POST", "/api/channels/%s/_deploy" % channel_id)
+    status, body = request("POST", "/api/channels/%s/_deploy" % channel_id, accept="*/*")
     print("Deploy channel -> HTTP %d: %s" % (status, body.strip()[:200]))
     if status >= 400:
         print("ERROR: channel deploy failed (import may have succeeded).")
