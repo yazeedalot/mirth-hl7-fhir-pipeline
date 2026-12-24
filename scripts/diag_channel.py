@@ -86,7 +86,31 @@ def raw_datatypes(root):
             el.text = "RAW"
 
 
+def strip_props_of(connector):
+    for trname in ("transformer", "responseTransformer"):
+        tr = connector.find(trname)
+        if tr is None:
+            continue
+        for tag in ("inboundProperties", "outboundProperties"):
+            el = tr.find(tag)
+            if el is not None:
+                tr.remove(el)
+
+
+def strip_source_props(root):
+    strip_props_of(root.find("sourceConnector"))
+
+
+def strip_dest_props(index):
+    def f(root):
+        strip_props_of(root.findall("destinationConnectors/connector")[index])
+    return f
+
+
 VARIANTS = [
+    ("strip SOURCE transformer props", strip_source_props),
+    ("strip DEST1 (HTTP) transformer props", strip_dest_props(0)),
+    ("strip DEST2 (File) transformer props", strip_dest_props(1)),
     ("full channel", lambda r: None),
     ("no file writer", drop("destinationConnectors", index=1)),
     ("no JS step", lambda r: r.find("sourceConnector/transformer/elements").clear()),
