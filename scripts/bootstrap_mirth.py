@@ -73,7 +73,7 @@ def wait_for_api(deadline_seconds=300):
     start = time.time()
     while time.time() - start < deadline_seconds:
         try:
-            status, body = request("GET", "/api/server/version")
+            status, body = request("GET", "/api/server/version", accept="text/plain")
             if status == 200:
                 print("  Mirth is up (version response: %s)" % body.strip()[:80])
                 return True
