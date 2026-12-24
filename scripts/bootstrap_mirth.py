@@ -52,7 +52,7 @@ _opener = urllib.request.build_opener(
 )
 
 
-def request(method, path, body=None, content_type=None, accept="application/json"):
+def request(method, path, body=None, content_type=None, accept="application/xml"):
     url = BASE + path
     headers = {"X-Requested-With": "bootstrap-script", "Accept": accept}
     data = None
