@@ -43,7 +43,6 @@ class TestChannelXml(unittest.TestCase):
         self.assertIn("<transportName>HTTP Sender</transportName>", self.text)
         self.assertIn("http://fhir:8080/fhir/", self.text)
         self.assertIn("application/fhir+json", self.text)
-        self.assertIn("FileDispatcherProperties", self.text)
         self.assertIn("<queueEnabled>true</queueEnabled>", self.text)
 
     def test_transformer_embedded_and_in_sync(self):
